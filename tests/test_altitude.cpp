@@ -139,6 +139,18 @@ TEST_F(AltitudeTest, MoonAboveThresholdAcceptsSearchOptions) {
   }
 }
 
+TEST_F(AltitudeTest, MoonBelowCrossingsCulminationsAndRanges) {
+  SearchOptions opts;
+  opts.with_tolerance(qtty::Day(1e-9));
+
+  for (const auto &p : moon::below_threshold(obs, window, 0.0_deg, opts)) {
+    EXPECT_GT(p.duration().value(), 0.0);
+  }
+  EXPECT_NO_THROW((void)moon::crossings(obs, window, 0.0_deg, opts));
+  EXPECT_NO_THROW((void)moon::culminations(obs, window, opts));
+  EXPECT_NO_THROW((void)moon::altitude_ranges(obs, window, -90.0_deg, 90.0_deg, opts));
+}
+
 // ============================================================================
 // Star
 // ============================================================================
@@ -155,6 +167,16 @@ TEST_F(AltitudeTest, StarAboveThreshold) {
   auto periods = star_altitude::above_threshold(vega, obs, window, 30.0_deg);
   // Vega should be well above 30° from La Palma in July
   EXPECT_GT(periods.size(), 0u);
+}
+
+TEST_F(AltitudeTest, StarBelowCrossingsAndCulminations) {
+  const auto &vega = VEGA();
+  SearchOptions opts;
+  opts.with_tolerance(qtty::Day(1e-9));
+
+  EXPECT_GT(star_altitude::below_threshold(vega, obs, window, 30.0_deg, opts).size(), 0u);
+  EXPECT_GT(star_altitude::crossings(vega, obs, window, 30.0_deg, opts).size(), 0u);
+  EXPECT_GT(star_altitude::culminations(vega, obs, window, opts).size(), 0u);
 }
 
 // ============================================================================
@@ -242,4 +264,43 @@ TEST_F(AltitudeTest, EquatorialMeanJ2000TargetAltitudeAt) {
   qtty::Degree alt = vega.altitude_at(obs, start);
   EXPECT_GT(alt.value(), -90.0);
   EXPECT_LT(alt.value(), 90.0);
+}
+
+// ============================================================================
+// Azimuth namespace helpers
+// ============================================================================
+
+TEST_F(AltitudeTest, SunAzimuthNamespaceHelpers) {
+  SearchOptions opts;
+  opts.with_tolerance(qtty::Day(1e-9));
+
+  EXPECT_TRUE(std::isfinite(sun::azimuth_at(obs, start).value()));
+  EXPECT_GT(sun::azimuth_crossings(obs, window, 180.0_deg, opts).size(), 0u);
+  EXPECT_NO_THROW((void)sun::azimuth_extrema(obs, window, opts));
+  EXPECT_GT(sun::in_azimuth_range(obs, window, 90.0_deg, 270.0_deg, opts).size(), 0u);
+  EXPECT_NO_THROW((void)sun::outside_azimuth_range(obs, window, 90.0_deg, 270.0_deg, opts));
+}
+
+TEST_F(AltitudeTest, MoonAzimuthNamespaceHelpers) {
+  SearchOptions opts;
+  opts.with_tolerance(qtty::Day(1e-9));
+
+  EXPECT_TRUE(std::isfinite(moon::azimuth_at(obs, start).value()));
+  EXPECT_NO_THROW((void)moon::azimuth_crossings(obs, window, 180.0_deg, opts));
+  EXPECT_NO_THROW((void)moon::azimuth_extrema(obs, window, opts));
+  EXPECT_NO_THROW((void)moon::in_azimuth_range(obs, window, 90.0_deg, 270.0_deg, opts));
+  EXPECT_NO_THROW((void)moon::outside_azimuth_range(obs, window, 90.0_deg, 270.0_deg, opts));
+}
+
+TEST_F(AltitudeTest, StarAzimuthNamespaceHelpers) {
+  const auto &vega = VEGA();
+  SearchOptions opts;
+  opts.with_tolerance(qtty::Day(1e-9));
+
+  EXPECT_TRUE(std::isfinite(star_altitude::azimuth_at(vega, obs, start).value()));
+  EXPECT_NO_THROW((void)star_altitude::azimuth_crossings(vega, obs, window, 180.0_deg, opts));
+  EXPECT_NO_THROW(
+      (void)star_altitude::in_azimuth_range(vega, obs, window, 90.0_deg, 270.0_deg, opts));
+  EXPECT_NO_THROW(
+      (void)star_altitude::outside_azimuth_range(vega, obs, window, 90.0_deg, 270.0_deg, opts));
 }

@@ -9,6 +9,7 @@ jobs:
     runs-on: ubuntu-22.04
     env:
       CARGO_TERM_COLOR: always
+      SIDERUST_CPP_COVERAGE_THRESHOLD: 90
     steps:
       - name: Checkout (with siderust submodule)
         uses: actions/checkout@v4
@@ -45,6 +46,8 @@ jobs:
           set -euo pipefail
           cmake -S . -B build-coverage -G Ninja \
             -DSIDERUST_BUILD_DOCS=OFF \
+            -DSIDERUST_CPP_BUILD_EXAMPLES=OFF \
+            -DSIDERUST_CPP_BUILD_BENCHES=OFF \
             -DCMAKE_BUILD_TYPE=Debug \
             -DCMAKE_CXX_FLAGS="--coverage" \
             -DCMAKE_EXE_LINKER_FLAGS="--coverage"
@@ -59,28 +62,35 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          find build-coverage -name '*.gcda' -delete
           ctest --test-dir build-coverage --output-on-failure -L siderust_cpp
+          find build-coverage/CMakeFiles -path '*/CompilerId*/*' \( -name '*.gcno' -o -name '*.gcda' \) -delete
 
       - name: Coverage (Cobertura XML)
         shell: bash
         run: |
           set -euo pipefail
-          gcovr \
+          gcovr build-coverage \
             --root . \
+            --gcov-object-directory build-coverage \
+            --filter 'include/siderust/.*' \
             --exclude 'build-coverage/.*' \
             --exclude 'siderust/.*' \
             --exclude 'tests/.*' \
             --exclude 'examples/.*' \
             --xml \
-            --output coverage.xml
+            --output coverage.xml \
+            --fail-under-line "$SIDERUST_CPP_COVERAGE_THRESHOLD"
 
       - name: Coverage (HTML)
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p coverage_html
-          gcovr \
+          gcovr build-coverage \
             --root . \
+            --gcov-object-directory build-coverage \
+            --filter 'include/siderust/.*' \
             --exclude 'build-coverage/.*' \
             --exclude 'siderust/.*' \
             --exclude 'tests/.*' \

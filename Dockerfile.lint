@@ -1,0 +1,34 @@
+FROM ubuntu:22.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    ca-certificates \
+    cargo \
+    clang-tidy \
+    cmake \
+    curl \
+    git \
+    libssl-dev \
+    ninja-build \
+    pkg-config \
+    rustc \
+    wget \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN mkdir -p /etc/apt/keyrings && \
+    wget -qO /etc/apt/keyrings/apt.llvm.org.asc https://apt.llvm.org/llvm-snapshot.gpg.key && \
+    echo "deb [signed-by=/etc/apt/keyrings/apt.llvm.org.asc] https://apt.llvm.org/jammy/ llvm-toolchain-jammy-18 main" \
+        > /etc/apt/sources.list.d/llvm-toolchain-jammy-18.list && \
+    apt-get update && \
+    apt-get install -y --no-install-recommends clang-format-18 && \
+    ln -sf /usr/bin/clang-format-18 /usr/local/bin/clang-format && \
+    rm -rf /var/lib/apt/lists/*
+
+COPY scripts/install-official-cpp-deps.sh /tmp/install-official-cpp-deps.sh
+RUN /tmp/install-official-cpp-deps.sh && rm -f /tmp/install-official-cpp-deps.sh
+
+WORKDIR /workspace
+
+CMD ["/bin/bash"]

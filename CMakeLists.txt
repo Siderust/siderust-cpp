@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 project(siderust_cpp VERSION 0.8.0 LANGUAGES CXX)
-set(SIDERUST_CPP_PACKAGE_VERSION "0.8.0-rc")
+set(SIDERUST_CPP_PACKAGE_VERSION "0.8.0")
 
 # ---------------------------------------------------------------------------
 # CMake 3.21+ provides PROJECT_IS_TOP_LEVEL; emulate for older CMake if needed.

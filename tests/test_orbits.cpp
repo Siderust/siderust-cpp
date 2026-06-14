@@ -4,6 +4,7 @@
 #include <cmath>
 #include <gtest/gtest.h>
 #include <siderust/siderust.hpp>
+#include <sstream>
 #include <type_traits>
 
 using namespace siderust;
@@ -64,6 +65,19 @@ TEST(Orbits, MeanMotionOrbitPropagates) {
 TEST(Orbits, ConicOrbitClassifiesKinds) {
   EXPECT_EQ(halley_like_conic().kind(), ConicKind::Elliptic);
   EXPECT_EQ(hyperbolic_conic().kind(), ConicKind::Hyperbolic);
+}
+
+TEST(Orbits, ConicKindStreamsKnownAndUnknownValues) {
+  const auto unknown_conic_kind =
+      static_cast<ConicKind>(999); // NOLINT(clang-analyzer-optin.core.EnumCastOutOfRange)
+
+  std::ostringstream os;
+  os << ConicKind::Elliptic << ' ' << ConicKind::Hyperbolic << ' ' << unknown_conic_kind;
+
+  const auto text = os.str();
+  EXPECT_NE(text.find("Elliptic"), std::string::npos);
+  EXPECT_NE(text.find("Hyperbolic"), std::string::npos);
+  EXPECT_NE(text.find("Unknown"), std::string::npos);
 }
 
 TEST(Orbits, ConicOrbitHyperbolicPropagationProducesFinitePosition) {

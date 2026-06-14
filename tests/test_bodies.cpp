@@ -118,6 +118,22 @@ TEST(Bodies, BodyTargetAllBodiesAltitude) {
   }
 }
 
+TEST(Bodies, BodyTargetNamesCoverAllBodies) {
+  const auto unknown_body =
+      static_cast<Body>(999); // NOLINT(clang-analyzer-optin.core.EnumCastOutOfRange)
+  const std::vector<std::pair<Body, std::string>> cases = {
+      {Body::Sun, "Sun"},         {Body::Moon, "Moon"},
+      {Body::Mercury, "Mercury"}, {Body::Venus, "Venus"},
+      {Body::Mars, "Mars"},       {Body::Jupiter, "Jupiter"},
+      {Body::Saturn, "Saturn"},   {Body::Uranus, "Uranus"},
+      {Body::Neptune, "Neptune"}, {unknown_body, "Unknown Body"},
+  };
+
+  for (const auto &[body, expected] : cases) {
+    EXPECT_EQ(BodyTarget(body).name(), expected);
+  }
+}
+
 TEST(Bodies, BodyTargetAzimuth) {
   BodyTarget sun(Body::Sun);
   auto obs = geodetic(2.35, 48.85, 35.0);
@@ -144,6 +160,20 @@ TEST(Bodies, BodyTargetAboveThreshold) {
   auto periods = sun.above_threshold(obs, window, qtty::Degree(0.0));
   // Sun should be above horizon for some portion of the day
   EXPECT_GT(periods.size(), 0u);
+}
+
+TEST(Bodies, BodyTargetForwardsAltitudeAndAzimuthSearches) {
+  BodyTarget sun(Body::Sun);
+  auto obs = geodetic(2.35, 48.85, 35.0);
+  auto window = Period<TT, MJD>(Time<TT, MJD>(60000.0), Time<TT, MJD>(60001.0));
+  SearchOptions opts;
+  opts.with_tolerance(qtty::Day(1e-9));
+
+  EXPECT_EQ(sun.body(), Body::Sun);
+  EXPECT_GT(sun.below_threshold(obs, window, qtty::Degree(0.0), opts).size(), 0u);
+  EXPECT_GT(sun.crossings(obs, window, qtty::Degree(0.0), opts).size(), 0u);
+  EXPECT_GT(sun.culminations(obs, window, opts).size(), 0u);
+  EXPECT_GT(sun.azimuth_crossings(obs, window, qtty::Degree(180.0), opts).size(), 0u);
 }
 
 TEST(Bodies, BodyTargetPolymorphic) {
@@ -175,6 +205,28 @@ TEST(Bodies, BodyNamespaceAzimuthAt) {
   EXPECT_GE(rad.value(), 0.0);
 }
 
+TEST(Bodies, BodyNamespaceSearchFunctions) {
+  auto obs = geodetic(2.35, 48.85, 35.0);
+  auto window = Period<TT, MJD>(Time<TT, MJD>(60000.0), Time<TT, MJD>(60001.0));
+  SearchOptions opts;
+  opts.with_tolerance(qtty::Day(1e-9));
+
+  EXPECT_GT(body::above_threshold(Body::Sun, obs, window, qtty::Degree(0.0), opts).size(), 0u);
+  EXPECT_GT(body::below_threshold(Body::Sun, obs, window, qtty::Degree(0.0), opts).size(), 0u);
+  EXPECT_GT(body::crossings(Body::Sun, obs, window, qtty::Degree(0.0), opts).size(), 0u);
+  EXPECT_GT(body::culminations(Body::Sun, obs, window, opts).size(), 0u);
+  EXPECT_GT(
+      body::altitude_ranges(Body::Sun, obs, window, qtty::Degree(-90.0), qtty::Degree(90.0), opts)
+          .size(),
+      0u);
+  EXPECT_GT(body::azimuth_crossings(Body::Sun, obs, window, qtty::Degree(180.0), opts).size(), 0u);
+  EXPECT_NO_THROW((void)body::azimuth_extrema(Body::Sun, obs, window, opts));
+  EXPECT_GT(
+      body::in_azimuth_range(Body::Sun, obs, window, qtty::Degree(90.0), qtty::Degree(270.0), opts)
+          .size(),
+      0u);
+}
+
 // ============================================================================
 // StarTarget — Target implementation for catalog stars
 // ============================================================================
@@ -188,6 +240,24 @@ TEST(Bodies, StarTargetAltitude) {
   EXPECT_TRUE(std::isfinite(alt.value()));
   EXPECT_GT(alt.value(), -90.0);
   EXPECT_LT(alt.value(), 90.0);
+}
+
+TEST(Bodies, StarTargetForwardsAllTrackableMethods) {
+  StarTarget target(VEGA());
+  auto obs = geodetic(2.35, 48.85, 35.0);
+  auto mjd = Time<TT, MJD>(60000.5);
+  auto window = Period<TT, MJD>(Time<TT, MJD>(60000.0), Time<TT, MJD>(60001.0));
+  SearchOptions opts;
+  opts.with_tolerance(qtty::Day(1e-9));
+
+  EXPECT_EQ(target.name(), "Vega");
+  EXPECT_EQ(target.star().name(), "Vega");
+  EXPECT_TRUE(std::isfinite(target.azimuth_at(obs, mjd).value()));
+  EXPECT_GT(target.above_threshold(obs, window, qtty::Degree(0.0), opts).size(), 0u);
+  EXPECT_GT(target.below_threshold(obs, window, qtty::Degree(0.0), opts).size(), 0u);
+  EXPECT_GT(target.crossings(obs, window, qtty::Degree(0.0), opts).size(), 0u);
+  EXPECT_GT(target.culminations(obs, window, opts).size(), 0u);
+  EXPECT_GT(target.azimuth_crossings(obs, window, qtty::Degree(180.0), opts).size(), 0u);
 }
 
 TEST(Bodies, StarTargetPolymorphicWithBodyTarget) {
