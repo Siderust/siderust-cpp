@@ -104,11 +104,11 @@ ensure_repo_root
 
 header "Submodule check"
 git submodule status --recursive || true
-if [[ ! -f tempoch/Cargo.toml ]]; then
-  fail "tempoch submodule missing (run: git submodule update --init --recursive)"
+if [[ ! -f siderust/siderust-ffi/Cargo.toml ]]; then
+  fail "siderust submodule missing (run: git submodule update --init --recursive)"
   exit 1
 fi
-ok "tempoch submodule present"
+ok "siderust submodule present"
 
 if [[ "${RUN_FMT}" == "true" ]]; then
   "${SCRIPT_DIR}/fmt.sh" "--${FMT_MODE}"

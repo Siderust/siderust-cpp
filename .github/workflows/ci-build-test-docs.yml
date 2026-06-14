@@ -11,7 +11,7 @@ jobs:
       CARGO_TERM_COLOR: always
       CMAKE_BUILD_PARALLEL_LEVEL: 2
     steps:
-      - name: Checkout (with submodules)
+      - name: Checkout (with siderust submodule)
         uses: actions/checkout@v4
         with:
           submodules: recursive
@@ -25,10 +25,6 @@ jobs:
           echo
           echo "siderust:     $(git -C siderust rev-parse HEAD) ($(git -C siderust describe --tags --always 2>/dev/null || true))"
           echo "siderust-ffi: $(git -C siderust/siderust-ffi rev-parse HEAD) ($(git -C siderust/siderust-ffi describe --tags --always 2>/dev/null || true))"
-          echo "tempoch:      $(git -C tempoch-cpp/tempoch rev-parse HEAD) ($(git -C tempoch-cpp/tempoch describe --tags --always 2>/dev/null || true))"
-          echo "tempoch-ffi:  $(git -C tempoch-cpp/tempoch/tempoch-ffi rev-parse HEAD) ($(git -C tempoch-cpp/tempoch/tempoch-ffi describe --tags --always 2>/dev/null || true))"
-          echo "qtty:         $(git -C tempoch-cpp/qtty-cpp/qtty rev-parse HEAD) ($(git -C tempoch-cpp/qtty-cpp/qtty describe --tags --always 2>/dev/null || true))"
-          echo "qtty-ffi:     $(git -C tempoch-cpp/qtty-cpp/qtty/qtty-ffi rev-parse HEAD) ($(git -C tempoch-cpp/qtty-cpp/qtty/qtty-ffi describe --tags --always 2>/dev/null || true))"
 
       - name: Install system dependencies
         shell: bash
@@ -41,7 +37,12 @@ jobs:
             ninja-build \
             pkg-config \
             libssl-dev \
+            curl \
             graphviz
+
+      - name: Install official qtty-cpp and tempoch-cpp packages
+        shell: bash
+        run: scripts/install-official-cpp-deps.sh
 
       - name: Install Doxygen 1.16.1
         shell: bash
@@ -67,24 +68,16 @@ jobs:
             ~/.cargo/git
             siderust/target
             siderust/siderust-ffi/target
-            tempoch-cpp/tempoch/target
-            tempoch-cpp/tempoch/tempoch-ffi/target
-            tempoch-cpp/qtty-cpp/qtty/target
-            tempoch-cpp/qtty-cpp/qtty/qtty-ffi/target
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-cargo-
 
-      - name: Validate required submodules exist
+      - name: Validate required submodule exists
         shell: bash
         run: |
           set -euo pipefail
           test -f siderust/Cargo.toml
           test -f siderust/siderust-ffi/Cargo.toml
-          test -f tempoch-cpp/tempoch/Cargo.toml
-          test -f tempoch-cpp/tempoch/tempoch-ffi/Cargo.toml
-          test -f tempoch-cpp/qtty-cpp/qtty/Cargo.toml
-          test -f tempoch-cpp/qtty-cpp/qtty/qtty-ffi/Cargo.toml
 
       - name: Configure (CMake)
         shell: bash

@@ -1,7 +1,7 @@
 # Dockerfile.prod — Multi-stage production image for siderust-cpp
 #
 # Stages:
-#   1. rust-builder   — builds libsiderust_ffi.so, libtempoch_ffi.so, libqtty_ffi.so
+#   1. rust-builder   — builds libsiderust_ffi.so
 #   2. cpp-builder    — configures CMake, runs install into /install
 #   3. runtime        — minimal Ubuntu 22.04 with only the installed artefacts
 
@@ -31,25 +31,10 @@ RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
 
 WORKDIR /src
 COPY siderust/ siderust/
-COPY tempoch-cpp/ tempoch-cpp/
 
-# Build all Rust shared libraries in release mode.
-#
-# Path rules (must match siderust-cpp's top-level CMakeLists.txt and
-# the inner tempoch-cpp / qtty-cpp CMakeLists):
-#
-#   - siderust : workspace target dir            → /src/siderust/target/release/
-#   - tempoch  : CARGO_TARGET_DIR is overridden  → /src/tempoch-cpp/tempoch/tempoch-ffi/target/release/
-#   - qtty     : workspace target dir            → /src/tempoch-cpp/qtty-cpp/qtty/target/release/
+# Build the siderust Rust shared library in release mode.
 RUN cargo rustc --release --crate-type cdylib \
         --manifest-path /src/siderust/siderust-ffi/Cargo.toml
-
-RUN CARGO_TARGET_DIR=/src/tempoch-cpp/tempoch/tempoch-ffi/target \
-    cargo rustc --release --crate-type cdylib \
-        --manifest-path /src/tempoch-cpp/tempoch/tempoch-ffi/Cargo.toml
-
-RUN cargo build --release -p qtty-ffi \
-        --manifest-path /src/tempoch-cpp/qtty-cpp/qtty/Cargo.toml
 
 # ---------------------------------------------------------------------------
 # Stage 2: C++ build and install
@@ -78,19 +63,13 @@ COPY --from=rust-builder /usr/local/cargo  /usr/local/cargo
 WORKDIR /src
 COPY . /src/
 
-# Bring pre-built Rust artefacts into the expected target/release locations
+RUN scripts/install-official-cpp-deps.sh
+
+# Bring the pre-built Rust artefact into the expected target/release location
 # so CMake's custom target finds them and does not rebuild.
 COPY --from=rust-builder \
     /src/siderust/target/release/libsiderust_ffi.so \
     /src/siderust/target/release/libsiderust_ffi.so
-
-COPY --from=rust-builder \
-    /src/tempoch-cpp/tempoch/tempoch-ffi/target/release/libtempoch_ffi.so \
-    /src/tempoch-cpp/tempoch/tempoch-ffi/target/release/libtempoch_ffi.so
-
-COPY --from=rust-builder \
-    /src/tempoch-cpp/qtty-cpp/qtty/target/release/libqtty_ffi.so \
-    /src/tempoch-cpp/qtty-cpp/qtty/target/release/libqtty_ffi.so
 
 RUN cmake -S . -B build -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \
@@ -99,11 +78,9 @@ RUN cmake -S . -B build -G Ninja \
     && cmake --build build --target test_siderust \
     && cmake --install build
 
-# Copy shared libraries into the install prefix.
+# Copy the siderust shared library into the install prefix.
 RUN mkdir -p /install/lib && \
     cp /src/siderust/target/release/libsiderust_ffi.so \
-       /src/tempoch-cpp/tempoch/tempoch-ffi/target/release/libtempoch_ffi.so \
-       /src/tempoch-cpp/qtty-cpp/qtty/target/release/libqtty_ffi.so \
        /install/lib/
 
 # ---------------------------------------------------------------------------
@@ -118,8 +95,12 @@ LABEL org.opencontainers.image.source="https://github.com/Siderust/siderust-cpp"
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libstdc++6 \
     libgcc-s1 \
+    curl \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
+
+COPY --from=cpp-builder /src/scripts/install-official-cpp-deps.sh /tmp/install-official-cpp-deps.sh
+RUN /tmp/install-official-cpp-deps.sh && rm -f /tmp/install-official-cpp-deps.sh
 
 COPY --from=cpp-builder /install /usr/local
 

@@ -87,7 +87,6 @@ add_custom_target(
     COMMAND ${CARGO_BIN} rustc --release --crate-type cdylib ${_SIDERUST_FEATURES_ARGS}
     WORKING_DIRECTORY ${SIDERUST_FFI_DIR}
     BYPRODUCTS ${SIDERUST_LIBRARY_PATH}
-    DEPENDS build_tempoch_ffi
     COMMENT "Building siderust-ffi via Cargo (cdylib override)"
     VERBATIM
 )
@@ -103,21 +102,78 @@ add_dependencies(siderust_ffi build_siderust_ffi)
 # ---------------------------------------------------------------------------
 # Header-only C++ wrapper library
 # ---------------------------------------------------------------------------
-# Pull in qtty-cpp (unit-safe quantities) via the nested tempoch-cpp checkout
-set(QTTY_FFI_FEATURES "" CACHE STRING "Cargo features for qtty-ffi" FORCE)
-add_subdirectory(tempoch-cpp/qtty-cpp)
+find_package(qtty_cpp 0.4.5 REQUIRED)
+find_package(tempoch_cpp 0.5.4 REQUIRED)
 
-# Pull in tempoch-cpp (time types) as a subdirectory
-set(TEMPOCH_FFI_FEATURES "" CACHE STRING "Cargo features for tempoch-ffi" FORCE)
-add_subdirectory(tempoch-cpp)
+function(siderust_import_packaged_ffi_target target_name library_stem package_dir)
+    if(TARGET ${target_name})
+        return()
+    endif()
 
-# Paths to qtty-ffi shared library (for RPATH)
-set(QTTY_SUBMODULE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/tempoch-cpp/qtty-cpp/qtty)
-set(QTTY_ARTIFACT_DIR  ${QTTY_SUBMODULE_DIR}/target/release)
+    get_filename_component(_siderust_package_prefix "${package_dir}/../../.." ABSOLUTE)
+    set(_siderust_install_libdir lib)
+    set(_siderust_install_bindir bin)
+    if(DEFINED CMAKE_INSTALL_LIBDIR)
+        set(_siderust_install_libdir "${CMAKE_INSTALL_LIBDIR}")
+    endif()
+    if(DEFINED CMAKE_INSTALL_BINDIR)
+        set(_siderust_install_bindir "${CMAKE_INSTALL_BINDIR}")
+    endif()
+    set(_siderust_ffi_search_paths
+        "${_siderust_package_prefix}/${_siderust_install_libdir}"
+        "${_siderust_package_prefix}/${_siderust_install_bindir}"
+        "${_siderust_package_prefix}/lib"
+        "${_siderust_package_prefix}/lib64"
+        "${_siderust_package_prefix}/bin")
+    if(CMAKE_PREFIX_PATH)
+        foreach(_siderust_prefix IN LISTS CMAKE_PREFIX_PATH)
+            list(APPEND _siderust_ffi_search_paths
+                "${_siderust_prefix}/${_siderust_install_libdir}"
+                "${_siderust_prefix}/${_siderust_install_bindir}"
+                "${_siderust_prefix}/lib"
+                "${_siderust_prefix}/lib64"
+                "${_siderust_prefix}/bin")
+        endforeach()
+    endif()
 
-# Paths to tempoch-ffi shared library (for RPATH)
-set(TEMPOCH_SUBMODULE_DIR_PARENT ${CMAKE_CURRENT_SOURCE_DIR}/tempoch-cpp/tempoch)
-set(TEMPOCH_ARTIFACT_DIR  ${TEMPOCH_SUBMODULE_DIR_PARENT}/tempoch-ffi/target/release)
+    if(WIN32)
+        unset(_siderust_ffi_import_library CACHE)
+        unset(_siderust_ffi_runtime_library CACHE)
+        find_library(_siderust_ffi_import_library
+            NAMES ${library_stem}
+            PATHS ${_siderust_ffi_search_paths}
+            NO_DEFAULT_PATH)
+        find_file(_siderust_ffi_runtime_library
+            NAMES ${library_stem}.dll
+            PATHS ${_siderust_ffi_search_paths}
+            NO_DEFAULT_PATH)
+        if(NOT _siderust_ffi_import_library OR NOT _siderust_ffi_runtime_library)
+            message(FATAL_ERROR
+                "Could not locate ${library_stem} import/runtime libraries under "
+                "${_siderust_ffi_search_paths}. Install the official package or set CMAKE_PREFIX_PATH.")
+        endif()
+        add_library(${target_name} SHARED IMPORTED GLOBAL)
+        set_target_properties(${target_name} PROPERTIES
+            IMPORTED_LOCATION "${_siderust_ffi_runtime_library}"
+            IMPORTED_IMPLIB "${_siderust_ffi_import_library}")
+    else()
+        unset(_siderust_ffi_library CACHE)
+        find_library(_siderust_ffi_library
+            NAMES ${library_stem} lib${library_stem}
+            PATHS ${_siderust_ffi_search_paths}
+            NO_DEFAULT_PATH)
+        if(NOT _siderust_ffi_library)
+            message(FATAL_ERROR
+                "Could not locate ${library_stem} under ${_siderust_ffi_search_paths}. "
+                "Install the official package or set CMAKE_PREFIX_PATH.")
+        endif()
+        add_library(${target_name} SHARED IMPORTED GLOBAL)
+        set_target_properties(${target_name} PROPERTIES IMPORTED_LOCATION "${_siderust_ffi_library}")
+    endif()
+endfunction()
+
+siderust_import_packaged_ffi_target(qtty_ffi qtty_ffi "${qtty_cpp_DIR}")
+siderust_import_packaged_ffi_target(tempoch_ffi tempoch_ffi "${tempoch_cpp_DIR}")
 
 add_library(siderust_cpp INTERFACE)
 add_library(siderust::siderust_cpp ALIAS siderust_cpp)
@@ -126,13 +182,13 @@ target_include_directories(siderust_cpp INTERFACE
     $<BUILD_INTERFACE:${SIDERUST_FFI_INCLUDE_DIR}>
     $<INSTALL_INTERFACE:include>
 )
-# Build-tree linking uses the in-tree imported targets. Install-tree linking
-# uses the imported targets defined in siderust_cppConfig.cmake (which point
-# at the installed shared library) plus the qtty / tempoch package configs.
+# Build-tree and install-tree linking use official qtty-cpp / tempoch-cpp
+# package targets. Local dependency development is supported by staging those
+# packages and passing their prefix through CMAKE_PREFIX_PATH.
 target_link_libraries(siderust_cpp INTERFACE
     $<BUILD_INTERFACE:siderust_ffi>
-    $<BUILD_INTERFACE:tempoch_cpp>
-    $<BUILD_INTERFACE:qtty_cpp>
+    $<BUILD_INTERFACE:tempoch::tempoch_cpp>
+    $<BUILD_INTERFACE:qtty::qtty_cpp>
     $<INSTALL_INTERFACE:siderust::siderust_ffi>
     $<INSTALL_INTERFACE:tempoch::tempoch_cpp>
     $<INSTALL_INTERFACE:qtty::qtty_cpp>
@@ -147,6 +203,20 @@ if(SIDERUST_BUILD_DOCS)
     if(DOXYGEN_FOUND)
         set(SIDERUST_DOXYFILE_IN  ${CMAKE_CURRENT_SOURCE_DIR}/docs/Doxyfile.in)
         set(SIDERUST_DOXYFILE_OUT ${CMAKE_CURRENT_BINARY_DIR}/Doxyfile.siderust_cpp)
+        set(_siderust_doxygen_dependency_include_paths "")
+        foreach(_siderust_dependency_target qtty::qtty_cpp tempoch::tempoch_cpp)
+            get_target_property(_siderust_dependency_includes
+                ${_siderust_dependency_target} INTERFACE_INCLUDE_DIRECTORIES)
+            if(_siderust_dependency_includes)
+                foreach(_siderust_dependency_include IN LISTS _siderust_dependency_includes)
+                    list(APPEND _siderust_doxygen_dependency_include_paths
+                        "\"${_siderust_dependency_include}\"")
+                endforeach()
+            endif()
+        endforeach()
+        list(REMOVE_DUPLICATES _siderust_doxygen_dependency_include_paths)
+        list(JOIN _siderust_doxygen_dependency_include_paths " \\\n    "
+            SIDERUST_DOXYGEN_DEPENDENCY_INCLUDE_PATHS)
         configure_file(${SIDERUST_DOXYFILE_IN} ${SIDERUST_DOXYFILE_OUT} @ONLY)
 
         if(NOT TARGET docs)
@@ -167,9 +237,9 @@ endif()
 
 # RPATH for shared library lookup at runtime (build tree).
 if(APPLE)
-    set(_siderust_rpath "${SIDERUST_ARTIFACT_DIR};@loader_path/../tempoch-cpp/tempoch/tempoch-ffi/target/release;@loader_path/../tempoch-cpp/qtty-cpp/qtty/target/release")
+    set(_siderust_rpath "${SIDERUST_ARTIFACT_DIR}")
 elseif(UNIX)
-    set(_siderust_rpath "${SIDERUST_ARTIFACT_DIR}:$ORIGIN/../tempoch-cpp/tempoch/tempoch-ffi/target/release:$ORIGIN/../tempoch-cpp/qtty-cpp/qtty/target/release")
+    set(_siderust_rpath "${SIDERUST_ARTIFACT_DIR}")
 endif()
 
 # ---------------------------------------------------------------------------
@@ -431,13 +501,13 @@ if(SIDERUST_CPP_ENABLE_PACKAGING AND SIDERUST_CPP_INSTALL)
     # copied into Debian/RPM metadata.
     set(CPACK_DEBIAN_PACKAGE_MAINTAINER "VPRamon <vallespuigramon@gmail.com>")
     set(CPACK_DEBIAN_PACKAGE_SECTION    "libs")
-    set(CPACK_DEBIAN_PACKAGE_DEPENDS    "libc6 (>= 2.17), libstdc++6 (>= 9), qtty-cpp (>= 0.4.5), tempoch-cpp (>= 0.5.2)")
+    set(CPACK_DEBIAN_PACKAGE_DEPENDS    "libc6 (>= 2.17), libstdc++6 (>= 9), qtty-cpp (>= 0.4.5), tempoch-cpp (>= 0.5.4)")
     set(CPACK_DEBIAN_FILE_NAME          DEB-DEFAULT)
 
     # -- RPM ---------------------------------------------------------------
     set(CPACK_RPM_PACKAGE_LICENSE    "AGPL-3.0")
     set(CPACK_RPM_PACKAGE_GROUP      "Development/Libraries")
-    set(CPACK_RPM_PACKAGE_REQUIRES   "glibc >= 2.17, libstdc++ >= 9, qtty-cpp >= 0.4.5, tempoch-cpp >= 0.5.2")
+    set(CPACK_RPM_PACKAGE_REQUIRES   "glibc >= 2.17, libstdc++ >= 9, qtty-cpp >= 0.4.5, tempoch-cpp >= 0.5.4")
     set(CPACK_RPM_FILE_NAME          RPM-DEFAULT)
 
     set(CPACK_GENERATOR "DEB;RPM")

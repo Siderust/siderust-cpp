@@ -81,9 +81,12 @@ you need a raw scalar for computation.
 ## Building
 
 ```bash
-# Clone with submodules
+# Clone with the siderust submodule
 git clone --recurse-submodules <url>
 cd siderust-cpp
+
+# Install official qtty-cpp and tempoch-cpp packages
+scripts/install-official-cpp-deps.sh
 
 # Build
 mkdir build && cd build
@@ -115,10 +118,13 @@ built with CMake + CPack.
 
 ```bash
 # Debian/Ubuntu
-sudo apt-get install cmake ninja-build rpm
+sudo apt-get install cmake ninja-build rpm curl
 
 # RHEL/Fedora
-sudo dnf install cmake ninja-build dpkg
+sudo dnf install cmake ninja-build dpkg curl
+
+# Install official qtty-cpp and tempoch-cpp packages
+scripts/install-official-cpp-deps.sh
 ```
 
 ### Build the packages
@@ -133,13 +139,6 @@ cmake --build build --parallel
 # Install headers + cmake config to a staging prefix
 cmake --install build --prefix build/staging
 
-# Copy shared libraries into the staging tree
-mkdir -p build/staging/lib
-cp siderust/target/release/libsiderust_ffi.so \
-   tempoch-cpp/tempoch/tempoch-ffi/target/release/libtempoch_ffi.so \
-   tempoch-cpp/qtty-cpp/qtty/target/release/libqtty_ffi.so \
-   build/staging/lib/
-
 # Generate .deb and .rpm in build/packages/
 cd build
 cpack --config CPackConfig.cmake -G "DEB;RPM" -B packages
@@ -150,14 +149,16 @@ ls packages/
 
 ```bash
 # Debian/Ubuntu
-sudo dpkg -i packages/siderust-cpp-*.deb
+sudo apt-get install ./packages/siderust-cpp-*.deb
 
 # RHEL/Fedora/openSUSE
-sudo rpm -i packages/siderust-cpp-*.rpm
+sudo dnf install ./packages/siderust-cpp-*.rpm
 ```
 
 After installation, headers land in `/usr/local/include/siderust/` and the
-shared libraries in `/usr/local/lib/`.  CMake consumers can then use:
+`siderust_ffi` shared library lands in `/usr/local/lib/`. The `qtty-cpp` and
+`tempoch-cpp` shared libraries are provided by their official packages. CMake
+consumers can then use:
 
 ```cmake
 find_package(siderust_cpp REQUIRED)
@@ -177,7 +178,7 @@ libraries at runtime: `libsiderust_ffi`, `libtempoch_ffi`, and `libqtty_ffi`.
 |----------------|---------------|----------------|
 | **System packages** (`.deb` / `.rpm` into `/usr` or `/usr/local`) | The dynamic linker finds libraries in standard `lib/` paths after `ldconfig` or equivalent. No extra environment variables are usually required. | Install `siderust_ffi.dll`, `tempoch_ffi.dll`, and `qtty_ffi.dll` under `bin/` (or ensure that directory is on `PATH`). Link via the `.dll.lib` import libraries in `lib/`. |
 | **Custom CMake prefix** (`cmake --install … --prefix /opt/foo`) | Either add `/opt/foo/lib` to `LD_LIBRARY_PATH` (Linux) or `DYLD_LIBRARY_PATH` (macOS), **or** link your executable with an RPATH/`@rpath` that points at `$ORIGIN/../lib` relative to your binary. The installed-consumer CI smoke test uses the latter when built with `CMAKE_PREFIX_PATH` set to the staged prefix. | Add the install `bin/` directory to `PATH`, or copy the three DLLs next to your executable. `find_package(siderust_cpp)` sets `IMPORTED_LOCATION` (DLL) and `IMPORTED_IMPLIB` (`.dll.lib`) on `siderust::siderust_ffi`. |
-| **In-tree build** (`add_subdirectory` / local `build/`) | CMake sets `BUILD_RPATH` on examples and tests to the Cargo `target/release` directories under the submodules. | Same as custom prefix: DLLs live next to import libraries under each crate’s `target/release/`. |
+| **In-tree build** (`add_subdirectory` / local `build/`) | CMake sets `BUILD_RPATH` for the local `siderust/target/release` library. `qtty-cpp` and `tempoch-cpp` come from installed packages or from a staged local prefix passed through `CMAKE_PREFIX_PATH`. | Same as custom prefix: ensure the official or staged dependency DLL directory is on `PATH`. |
 
 `find_package(siderust_cpp)` defines imported targets `siderust::siderust_cpp` and
 `siderust::siderust_ffi` so that **linking** resolves symbols; **loading** still
@@ -194,7 +195,7 @@ The repository includes a root `Dockerfile` that installs all build dependencies
 (CMake, Rust, Doxygen), then runs configure/build/tests/docs during image build.
 
 ```bash
-# Clone with submodules
+# Clone with the siderust submodule
 git clone --recurse-submodules <url>
 cd siderust-cpp
 
@@ -245,6 +246,7 @@ Generated HTML entry point:
 - C++17 compiler (GCC 8+, Clang 7+, MSVC 2019+)
 - CMake 3.21+
 - Rust toolchain (cargo) — Rust FFI libraries are built automatically
+- Installed `qtty-cpp` and `tempoch-cpp` packages, or local staged installs passed through `CMAKE_PREFIX_PATH`
 - Internet connection for Google Test (fetched automatically)
 
 ### Project Layout
@@ -291,8 +293,7 @@ siderust-cpp/
 │   ├── test_bodies.cpp
 │   ├── test_altitude.cpp
 │   └── test_ephemeris.cpp
-├── siderust-ffi/             ← git submodule (contains `siderust` as nested submodule)
-└── tempoch-cpp/qtty-cpp/     ← nested git submodule
+└── siderust/                 ← git submodule with `siderust-ffi`
 ```
 
 ## Time API

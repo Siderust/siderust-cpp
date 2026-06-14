@@ -22,7 +22,7 @@ jobs:
       CARGO_TERM_COLOR: always
       CMAKE_BUILD_PARALLEL_LEVEL: 2
     steps:
-      - name: Checkout (with submodules)
+      - name: Checkout (with siderust submodule)
         uses: actions/checkout@v4
         with:
           submodules: recursive
@@ -38,7 +38,12 @@ jobs:
             cmake \
             ninja-build \
             pkg-config \
+            curl \
             libssl-dev
+
+      - name: Install official qtty-cpp and tempoch-cpp packages
+        shell: bash
+        run: scripts/install-official-cpp-deps.sh
 
       - name: Set up Rust (stable)
         uses: actions-rust-lang/setup-rust-toolchain@v1
@@ -53,36 +58,11 @@ jobs:
             ~/.cargo/git
             siderust/target
             siderust/siderust-ffi/target
-            tempoch-cpp/tempoch/target
-            tempoch-cpp/tempoch/tempoch-ffi/target
-            tempoch-cpp/qtty-cpp/qtty/target
-            tempoch-cpp/qtty-cpp/qtty/qtty-ffi/target
           key: ${{ runner.os }}-cargo-installed-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-cargo-
 
-      - name: Configure & install qtty-cpp (standalone)
-        shell: bash
-        run: |
-          set -euo pipefail
-          cmake -S tempoch-cpp/qtty-cpp -B build-qtty -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DQTTY_BUILD_DOCS=OFF
-          cmake --build build-qtty -j
-          cmake --install build-qtty --prefix "$GITHUB_WORKSPACE/stage"
-
-      - name: Configure & install tempoch-cpp (standalone, uses staged qtty-cpp)
-        shell: bash
-        run: |
-          set -euo pipefail
-          cmake -S tempoch-cpp -B build-tempoch -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DTEMPOCH_BUILD_DOCS=OFF \
-            -DCMAKE_PREFIX_PATH="$GITHUB_WORKSPACE/stage"
-          cmake --build build-tempoch -j
-          cmake --install build-tempoch --prefix "$GITHUB_WORKSPACE/stage"
-
-      - name: Configure siderust-cpp against staged qtty/tempoch
+      - name: Configure siderust-cpp against official qtty/tempoch packages
         shell: bash
         run: |
           set -euo pipefail
@@ -90,8 +70,7 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release \
             -DSIDERUST_BUILD_DOCS=OFF \
             -DSIDERUST_CPP_BUILD_TESTS=OFF \
-            -DSIDERUST_CPP_BUILD_EXAMPLES=OFF \
-            -DCMAKE_PREFIX_PATH="$GITHUB_WORKSPACE/stage"
+            -DSIDERUST_CPP_BUILD_EXAMPLES=OFF
 
       - name: Build siderust_ffi (cdylib)
         shell: bash

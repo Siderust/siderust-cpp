@@ -11,7 +11,7 @@ jobs:
       CARGO_TERM_COLOR: always
       CMAKE_BUILD_PARALLEL_LEVEL: 2
     steps:
-      - name: Checkout (with submodules)
+      - name: Checkout (with siderust submodule)
         uses: actions/checkout@v4
         with:
           submodules: recursive
@@ -28,7 +28,12 @@ jobs:
             ninja-build \
             pkg-config \
             libssl-dev \
+            curl \
             rpm
+
+      - name: Install official qtty-cpp and tempoch-cpp packages
+        shell: bash
+        run: scripts/install-official-cpp-deps.sh
 
       - name: Set up Rust (stable)
         uses: actions-rust-lang/setup-rust-toolchain@v1
@@ -43,10 +48,6 @@ jobs:
             ~/.cargo/git
             siderust/target
             siderust/siderust-ffi/target
-            tempoch-cpp/tempoch/target
-            tempoch-cpp/tempoch/tempoch-ffi/target
-            tempoch-cpp/qtty-cpp/qtty/target
-            tempoch-cpp/qtty-cpp/qtty/qtty-ffi/target
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-cargo-
@@ -66,16 +67,6 @@ jobs:
       - name: Install to staging prefix
         shell: bash
         run: cmake --install build --prefix build/staging
-
-      - name: Copy shared libraries to staging
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p build/staging/lib
-          cp siderust/target/release/libsiderust_ffi.so \
-             tempoch-cpp/tempoch/tempoch-ffi/target/release/libtempoch_ffi.so \
-             tempoch-cpp/qtty-cpp/qtty/target/release/libqtty_ffi.so \
-             build/staging/lib/
 
       - name: Generate packages (CPack)
         shell: bash

@@ -10,7 +10,7 @@ jobs:
     env:
       CARGO_TERM_COLOR: always
     steps:
-      - name: Checkout (with submodules)
+      - name: Checkout (with siderust submodule)
         uses: actions/checkout@v4
         with:
           submodules: recursive
@@ -27,7 +27,12 @@ jobs:
             ninja-build \
             pkg-config \
             libssl-dev \
+            curl \
             gcovr
+
+      - name: Install official qtty-cpp and tempoch-cpp packages
+        shell: bash
+        run: scripts/install-official-cpp-deps.sh
 
       - name: Set up Rust (stable)
         uses: actions-rust-lang/setup-rust-toolchain@v1
@@ -64,7 +69,6 @@ jobs:
             --root . \
             --exclude 'build-coverage/.*' \
             --exclude 'siderust/.*' \
-            --exclude 'tempoch-cpp/.*' \
             --exclude 'tests/.*' \
             --exclude 'examples/.*' \
             --xml \
@@ -79,7 +83,6 @@ jobs:
             --root . \
             --exclude 'build-coverage/.*' \
             --exclude 'siderust/.*' \
-            --exclude 'tempoch-cpp/.*' \
             --exclude 'tests/.*' \
             --exclude 'examples/.*' \
             --html-details \

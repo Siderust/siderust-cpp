@@ -48,9 +48,8 @@ MACRO_EXPANSION        = NO
 SKIP_FUNCTION_MACROS   = YES
 INCLUDE_PATH           = \
     "@CMAKE_CURRENT_SOURCE_DIR@/include" \
-    "@CMAKE_CURRENT_SOURCE_DIR@/tempoch-cpp/qtty-cpp/include" \
     "@CMAKE_CURRENT_SOURCE_DIR@/siderust/siderust-ffi/include" \
-    "@CMAKE_CURRENT_SOURCE_DIR@/tempoch-cpp/tempoch/tempoch-ffi/include"
+    @SIDERUST_DOXYGEN_DEPENDENCY_INCLUDE_PATHS@
 
 SOURCE_BROWSER         = YES
 INLINE_SOURCES         = NO

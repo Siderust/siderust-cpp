@@ -63,7 +63,7 @@ fi
 
 header "Lint: clang-tidy"
 ensure_fresh_cmake_build_dir "build" "${REPO_ROOT}"
-cmake -S . -B build -G Ninja -DTEMPOCH_BUILD_DOCS=OFF -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >/dev/null
+cmake -S . -B build -G Ninja -DSIDERUST_BUILD_DOCS=OFF -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >/dev/null
 
 mapfile -t cpp_files < <(git ls-files '*.cpp')
 if [[ ${#cpp_files[@]} -eq 0 ]]; then
