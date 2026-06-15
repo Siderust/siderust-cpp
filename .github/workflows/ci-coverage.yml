@@ -80,7 +80,7 @@ jobs:
           set -euo pipefail
           gcovr build-coverage \
             --root . \
-            --gcov-object-directory build-coverage \
+            --object-directory build-coverage \
             --filter 'include/siderust/.*' \
             --exclude 'build-coverage/.*' \
             --exclude 'siderust/.*' \
@@ -97,7 +97,7 @@ jobs:
           mkdir -p coverage_html
           gcovr build-coverage \
             --root . \
-            --gcov-object-directory build-coverage \
+            --object-directory build-coverage \
             --filter 'include/siderust/.*' \
             --exclude 'build-coverage/.*' \
             --exclude 'siderust/.*' \

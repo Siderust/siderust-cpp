@@ -69,7 +69,7 @@ header "Coverage: gcovr"
 mkdir -p coverage_html
 gcovr "${BUILD_DIR}" \
   --root . \
-  --gcov-object-directory "${BUILD_DIR}" \
+  --object-directory "${BUILD_DIR}" \
   --filter 'include/siderust/.*' \
   --exclude "${BUILD_DIR}/.*" \
   --exclude 'siderust/.*' \
@@ -81,7 +81,7 @@ gcovr "${BUILD_DIR}" \
 
 gcovr "${BUILD_DIR}" \
   --root . \
-  --gcov-object-directory "${BUILD_DIR}" \
+  --object-directory "${BUILD_DIR}" \
   --filter 'include/siderust/.*' \
   --exclude "${BUILD_DIR}/.*" \
   --exclude 'siderust/.*' \
