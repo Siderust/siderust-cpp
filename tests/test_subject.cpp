@@ -190,6 +190,23 @@ TEST(SubjectTest, AzimuthExtremaBody) {
   EXPECT_TRUE(true);
 }
 
+TEST(SubjectTest, AzimuthExtremaStarReturnsEvents) {
+  Star vega = Star::catalog("VEGA");
+  auto subj = Subject::star(vega);
+  SearchOptions opts;
+  opts.with_tolerance(qtty::Day(1e-9));
+  const auto window = Period<TT, MJD>(Time<TT, MJD>::from_utc({2026, 7, 15, 18, 0, 0}),
+                                      Time<TT, MJD>::from_utc({2026, 7, 16, 18, 0, 0}));
+
+  const auto evts = azimuth_extrema(subj, ROQUE_DE_LOS_MUCHACHOS(), window, opts);
+  EXPECT_GE(evts.size(), 2u);
+  for (const auto &e : evts) {
+    EXPECT_GE(e.azimuth.value(), 0.0);
+    EXPECT_LT(e.azimuth.value(), 360.0);
+    EXPECT_TRUE(e.kind == AzimuthExtremumKind::Max || e.kind == AzimuthExtremumKind::Min);
+  }
+}
+
 // ── in_azimuth_range ─────────────────────────────────────────────────────────
 
 TEST(SubjectTest, InAzimuthRangeBody) {
@@ -314,6 +331,7 @@ TEST(DirectionTarget, ForwardsTrackableSearches) {
   SearchOptions opts;
   opts.with_tolerance(qtty::Day(1e-9));
 
+  EXPECT_GT(target.above_threshold(paris(), one_day(), qtty::Degree(0.0), opts).size(), 0u);
   EXPECT_GT(target.below_threshold(paris(), one_day(), qtty::Degree(0.0), opts).size(), 0u);
   EXPECT_GT(target.crossings(paris(), one_day(), qtty::Degree(0.0), opts).size(), 0u);
   EXPECT_GT(target.culminations(paris(), one_day(), opts).size(), 0u);

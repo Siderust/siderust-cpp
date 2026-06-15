@@ -304,3 +304,25 @@ TEST_F(AltitudeTest, StarAzimuthNamespaceHelpers) {
   EXPECT_NO_THROW(
       (void)star_altitude::outside_azimuth_range(vega, obs, window, 90.0_deg, 270.0_deg, opts));
 }
+
+TEST_F(AltitudeTest, StarAzimuthExtremaReturnsEvents) {
+  const auto &vega = VEGA();
+  SearchOptions opts;
+  opts.with_tolerance(qtty::Day(1e-9));
+  const auto subj = Subject::star(vega);
+
+  const auto evts = azimuth_extrema(subj, obs, window, opts);
+  EXPECT_GE(evts.size(), 2u);
+}
+
+TEST_F(AltitudeTest, SunOutsideAzimuthRangeReturnsPeriods) {
+  SearchOptions opts;
+  opts.with_tolerance(qtty::Day(1e-9));
+  EXPECT_GT(sun::outside_azimuth_range(obs, window, 90.0_deg, 270.0_deg, opts).size(), 0u);
+}
+
+TEST_F(AltitudeTest, MoonBelowThresholdReturnsPeriods) {
+  SearchOptions opts;
+  opts.with_tolerance(qtty::Day(1e-9));
+  EXPECT_GT(moon::below_threshold(obs, window, 0.0_deg, opts).size(), 0u);
+}

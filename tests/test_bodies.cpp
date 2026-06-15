@@ -220,7 +220,7 @@ TEST(Bodies, BodyNamespaceSearchFunctions) {
           .size(),
       0u);
   EXPECT_GT(body::azimuth_crossings(Body::Sun, obs, window, qtty::Degree(180.0), opts).size(), 0u);
-  EXPECT_NO_THROW((void)body::azimuth_extrema(Body::Sun, obs, window, opts));
+  EXPECT_GE(body::azimuth_extrema(Body::Sun, obs, window, opts).size(), 0u);
   EXPECT_GT(
       body::in_azimuth_range(Body::Sun, obs, window, qtty::Degree(90.0), qtty::Degree(270.0), opts)
           .size(),

@@ -58,6 +58,14 @@ jobs:
           set -euo pipefail
           cmake --build build-coverage --target test_siderust
 
+      - name: Fetch DE440s kernel for runtime ephemeris coverage
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/de440s.bsp \
+            https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp
+          echo "SIDERUST_BSP_PATH=/tmp/de440s.bsp" >> "$GITHUB_ENV"
+
       - name: Run tests
         shell: bash
         run: |
