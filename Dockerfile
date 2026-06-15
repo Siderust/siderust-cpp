@@ -34,10 +34,10 @@ RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --pr
 WORKDIR /workspace
 COPY . /workspace
 
-# Fail early if required submodules are missing from the build context.
-RUN test -f siderust/siderust-ffi/Cargo.toml && \
-    test -f tempoch-cpp/tempoch/tempoch-ffi/Cargo.toml && \
-    test -f tempoch-cpp/qtty-cpp/CMakeLists.txt
+# Install official C++ dependency packages and fail early if the required
+# siderust submodule is missing from the build context.
+RUN scripts/install-official-cpp-deps.sh && \
+    test -f siderust/siderust-ffi/Cargo.toml
 
 # Validate the container toolchain by configuring, building, testing, and generating docs.
 RUN rm -rf build && \

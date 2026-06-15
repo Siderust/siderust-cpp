@@ -4,6 +4,7 @@ cmake-build-*/
 out/
 build*
 coverage*
+!scripts/coverage.sh
 
 # IDE files
 .vscode/

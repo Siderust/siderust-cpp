@@ -7,7 +7,7 @@ source "${SCRIPT_DIR}/lib.sh"
 
 BUILD_DIR="build"
 BUILD_DOCS="ON"
-TARGET="test_tempoch"
+TARGET="test_siderust"
 PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-2}"
 
 usage() {
@@ -56,7 +56,7 @@ require_cmd ninja
 
 header "Configure: CMake (${BUILD_DIR})"
 ensure_fresh_cmake_build_dir "${BUILD_DIR}" "${REPO_ROOT}"
-cmake -S . -B "${BUILD_DIR}" -G Ninja -DTEMPOCH_BUILD_DOCS="${BUILD_DOCS}"
+cmake -S . -B "${BUILD_DIR}" -G Ninja -DSIDERUST_BUILD_DOCS="${BUILD_DOCS}"
 
 header "Build: ${TARGET}"
 CMAKE_BUILD_PARALLEL_LEVEL="${PARALLEL_LEVEL}" cmake --build "${BUILD_DIR}" --target "${TARGET}"

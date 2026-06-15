@@ -56,7 +56,7 @@ for bad in "qtty-cpp (>= 0.8)" "tempoch-cpp (>= 0.6)"; do
   fi
 done
 
-for required in "qtty-cpp (>= 0.4.5)" "tempoch-cpp (>= 0.5.2)"; do
+for required in "qtty-cpp (>= 0.4.5)" "tempoch-cpp (>= 0.5.4)"; do
   if [[ "${deb_depends}" != *"${required}"* ]]; then
     fail "DEB metadata is missing required dependency: ${required}"
     exit 1
@@ -88,7 +88,7 @@ if [[ ${#rpm_packages[@]} -gt 0 ]]; then
     fi
   done
 
-  for required in "qtty-cpp >= 0.4.5" "tempoch-cpp >= 0.5.2"; do
+  for required in "qtty-cpp >= 0.4.5" "tempoch-cpp >= 0.5.4"; do
     if ! grep -Fq "${required}" <<<"${rpm_requires}"; then
       fail "RPM metadata is missing required dependency: ${required}"
       exit 1

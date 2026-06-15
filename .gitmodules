@@ -1,6 +1,3 @@
-[submodule "tempoch-cpp"]
-	path = tempoch-cpp
-	url = https://github.com/Siderust/tempoch-cpp.git
 [submodule "siderust"]
 	path = siderust
 	url = https://github.com/Siderust/siderust.git

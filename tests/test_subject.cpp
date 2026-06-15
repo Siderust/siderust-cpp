@@ -190,6 +190,23 @@ TEST(SubjectTest, AzimuthExtremaBody) {
   EXPECT_TRUE(true);
 }
 
+TEST(SubjectTest, AzimuthExtremaStarReturnsEvents) {
+  Star vega = Star::catalog("VEGA");
+  auto subj = Subject::star(vega);
+  SearchOptions opts;
+  opts.with_tolerance(qtty::Day(1e-9));
+  const auto window = Period<TT, MJD>(Time<TT, MJD>::from_utc({2026, 7, 15, 18, 0, 0}),
+                                      Time<TT, MJD>::from_utc({2026, 7, 16, 18, 0, 0}));
+
+  const auto evts = azimuth_extrema(subj, ROQUE_DE_LOS_MUCHACHOS(), window, opts);
+  EXPECT_GE(evts.size(), 2u);
+  for (const auto &e : evts) {
+    EXPECT_GE(e.azimuth.value(), 0.0);
+    EXPECT_LT(e.azimuth.value(), 360.0);
+    EXPECT_TRUE(e.kind == AzimuthExtremumKind::Max || e.kind == AzimuthExtremumKind::Min);
+  }
+}
+
 // ── in_azimuth_range ─────────────────────────────────────────────────────────
 
 TEST(SubjectTest, InAzimuthRangeBody) {
@@ -239,6 +256,7 @@ TEST(ProperMotionTarget, AutoName) {
   auto n = t.name();
   // Auto-generated name should be non-empty.
   EXPECT_FALSE(n.empty());
+  EXPECT_NE(n.find("ProperMotion"), std::string::npos);
 }
 
 TEST(ProperMotionTarget, EpochAccessor) {
@@ -262,6 +280,32 @@ TEST(ProperMotionTarget, AltitudeAtDoesNotCrash) {
   EXPECT_NO_THROW(barnard.altitude_at(paris(), mid_day()));
 }
 
+TEST(ProperMotionTarget, ForwardsTrackableSearches) {
+  ProperMotionTarget target(spherical::direction::ICRS(279.23_deg, 38.78_deg),
+                            Time<TT, JD>::J2000(), no_motion());
+  SearchOptions opts;
+  opts.with_tolerance(qtty::Day(1e-9));
+
+  EXPECT_GT(target.above_threshold(paris(), one_day(), qtty::Degree(0.0), opts).size(), 0u);
+  EXPECT_GT(target.below_threshold(paris(), one_day(), qtty::Degree(0.0), opts).size(), 0u);
+  EXPECT_GT(target.crossings(paris(), one_day(), qtty::Degree(0.0), opts).size(), 0u);
+  EXPECT_GT(target.culminations(paris(), one_day(), opts).size(), 0u);
+  EXPECT_TRUE(std::isfinite(target.azimuth_at(paris(), mid_day()).value()));
+  EXPECT_GT(target.azimuth_crossings(paris(), one_day(), qtty::Degree(180.0), opts).size(), 0u);
+}
+
+TEST(ProperMotionTarget, MoveAssignmentTransfersHandle) {
+  ProperMotionTarget source(spherical::direction::ICRS(279.23_deg, 38.78_deg),
+                            Time<TT, JD>::J2000(), no_motion(), "source");
+  ProperMotionTarget dest(spherical::direction::ICRS(10.0_deg, 20.0_deg), Time<TT, JD>::J2000(),
+                          no_motion(), "dest");
+
+  dest = std::move(source);
+
+  EXPECT_EQ(dest.name(), "source");
+  EXPECT_TRUE(std::isfinite(dest.altitude_at(paris(), mid_day()).value()));
+}
+
 TEST(DirectionTarget, EpochAccessor) {
   auto epoch = Time<TT, JD>::J2000();
   ICRSTarget t(spherical::direction::ICRS(qtty::Degree(0.0), qtty::Degree(0.0)), epoch);
@@ -273,4 +317,36 @@ TEST(DirectionTarget, DataAccessor) {
   auto d = t.data();
   EXPECT_NEAR(d.coord.spherical_dir.azimuth_deg, 45.0, 1.0);
   EXPECT_NEAR(d.coord.spherical_dir.polar_deg, 30.0, 1.0);
+}
+
+TEST(DirectionTarget, DefaultNameAndHandleAccessor) {
+  ICRSTarget target(spherical::direction::ICRS(qtty::Degree(45.0), qtty::Degree(30.0)));
+
+  EXPECT_NE(target.c_handle(), nullptr);
+  EXPECT_NE(target.name().find("Direction"), std::string::npos);
+}
+
+TEST(DirectionTarget, ForwardsTrackableSearches) {
+  ICRSTarget target(spherical::direction::ICRS(qtty::Degree(279.23), qtty::Degree(38.78)));
+  SearchOptions opts;
+  opts.with_tolerance(qtty::Day(1e-9));
+
+  EXPECT_GT(target.above_threshold(paris(), one_day(), qtty::Degree(0.0), opts).size(), 0u);
+  EXPECT_GT(target.below_threshold(paris(), one_day(), qtty::Degree(0.0), opts).size(), 0u);
+  EXPECT_GT(target.crossings(paris(), one_day(), qtty::Degree(0.0), opts).size(), 0u);
+  EXPECT_GT(target.culminations(paris(), one_day(), opts).size(), 0u);
+  EXPECT_TRUE(std::isfinite(target.azimuth_at(paris(), mid_day()).value()));
+  EXPECT_GT(target.azimuth_crossings(paris(), one_day(), qtty::Degree(180.0), opts).size(), 0u);
+}
+
+TEST(DirectionTarget, MoveAssignmentTransfersHandle) {
+  ICRSTarget source(spherical::direction::ICRS(qtty::Degree(279.23), qtty::Degree(38.78)),
+                    Time<TT, JD>::J2000(), "source");
+  ICRSTarget dest(spherical::direction::ICRS(qtty::Degree(10.0), qtty::Degree(20.0)),
+                  Time<TT, JD>::J2000(), "dest");
+
+  dest = std::move(source);
+
+  EXPECT_EQ(dest.name(), "source");
+  EXPECT_TRUE(std::isfinite(dest.altitude_at(paris(), mid_day()).value()));
 }

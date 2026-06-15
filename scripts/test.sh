@@ -6,7 +6,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/lib.sh"
 
 BUILD_DIR="build"
-LABEL="tempoch_cpp"
+LABEL="siderust_cpp"
 
 usage() {
   cat <<EOF
