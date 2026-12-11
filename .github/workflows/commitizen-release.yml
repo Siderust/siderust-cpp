@@ -1,0 +1,51 @@
+name: Commitizen release rehearsal
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  release-rehearsal:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install "commitizen==4.20.1"
+      - name: Rehearse release without pushing
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "Release rehearsal"
+          git config user.email "release-rehearsal@example.invalid"
+          old="$(cz version --project)"
+          git merge-base --is-ancestor "refs/tags/v${old}" HEAD
+          cp CHANGELOG.md "$RUNNER_TEMP/changelog-before.md"
+          git commit --allow-empty -m "fix: release rehearsal only"
+          cz bump --dry-run --increment PATCH --check-consistency
+          cz bump --yes --increment PATCH --check-consistency
+          new="$(cz version --project)"
+          test "$new" != "$old"
+          test "$(git rev-parse "refs/tags/v${new}^{commit}")" = "$(git rev-parse HEAD)"
+          python - "$old" "$new" <<'PY'
+          import sys, re, os
+          from pathlib import Path
+          old, new = sys.argv[1:]
+          assert re.search(r"^project\(.* VERSION " + re.escape(new) + r"\b", Path("CMakeLists.txt").read_text(), re.M)
+          assert f'set(SIDERUST_CPP_PACKAGE_VERSION "{new}")' in Path("CMakeLists.txt").read_text()
+          before = Path(os.environ["RUNNER_TEMP"], "changelog-before.md").read_text()
+          after = Path("CHANGELOG.md").read_text()
+          header = re.search(r"^## \[" + re.escape(old) + r"\]", before, re.M)
+          assert header and before[header.start():].strip() in after
+          assert re.search(r"^## \[" + re.escape(new) + r"\]", after, re.M)
+          PY
+          python3 scripts/commitizen-release-notes.py "v$new" "$RUNNER_TEMP/release-notes.md"
+          grep -q "release rehearsal only" "$RUNNER_TEMP/release-notes.md"
+          test -z "$(git status --porcelain)"
