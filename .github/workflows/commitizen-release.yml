@@ -46,4 +46,6 @@ jobs:
           assert header and before[header.start():].strip() in after
           assert re.search(r"^## \[" + re.escape(new) + r"\]", after, re.M)
           PY
+          python3 scripts/commitizen-release-notes.py "v$new" "$RUNNER_TEMP/release-notes.md"
+          grep -q "release rehearsal only" "$RUNNER_TEMP/release-notes.md"
           test -z "$(git status --porcelain)"
