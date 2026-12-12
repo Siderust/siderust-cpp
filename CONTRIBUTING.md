@@ -12,3 +12,5 @@ cz bump --yes --check-consistency
 ```
 
 Review the release commit, CMake version and incremental changelog, and run existing package checks. Only publish the local tag after the release commit is integrated into main and validated. If squash merging, recreate the tag on the validated merged commit using `cz version --project --tag`. Existing CMake/CPack, ABI checks and DEB/RPM publication remain in force. Pre-1.0 breaking changes use minor increments.
+
+Initialize the shared DevOps tooling with `git submodule update --init --recursive` before using Commitizen. Preserve the Conventional Commit PR title as the merge commit subject.

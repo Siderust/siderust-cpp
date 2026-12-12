@@ -1,3 +1,6 @@
 [submodule "siderust"]
 	path = siderust
 	url = https://github.com/Siderust/siderust.git
+[submodule ".github/devops"]
+	path = .github/devops
+	url = https://github.com/Siderust/DevOps.git

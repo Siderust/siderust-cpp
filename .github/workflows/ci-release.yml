@@ -19,6 +19,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
+          submodules: true
 
       - name: Download DEB artifact
         uses: actions/download-artifact@v4
@@ -33,15 +34,7 @@ jobs:
           path: dist/
 
       - name: Extract Commitizen release notes
-        run: python3 scripts/commitizen-release-notes.py "$GITHUB_REF_NAME" "$RUNNER_TEMP/release-notes.md"
-
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: dist/*
-          body_path: ${{ runner.temp }}/release-notes.md
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 .github/devops/scripts/extract-release-notes.py "$GITHUB_REF_NAME" "$RUNNER_TEMP/release-notes.md"
 
       - name: Checkout Pages repository
         uses: actions/checkout@v4
@@ -100,3 +93,11 @@ jobs:
             git commit -m "chore(packages): update APT and RPM repositories"
             git push origin main
           fi
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          body_path: ${{ runner.temp }}/release-notes.md
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

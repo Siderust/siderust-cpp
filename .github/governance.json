@@ -1,0 +1,13 @@
+{
+  "changelog": "CHANGELOG.md",
+  "version_fields": [
+    {
+      "file": ".cz.toml",
+      "pattern": "^version[[:space:]]*="
+    },
+    {
+      "file": "CMakeLists.txt",
+      "pattern": "^(project[(].* VERSION |set[(]SIDERUST_CPP_PACKAGE_VERSION )"
+    }
+  ]
+}
